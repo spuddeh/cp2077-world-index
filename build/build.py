@@ -18,7 +18,7 @@ import sqlite3
 
 from stamp import git_commit
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 BACKSLASH = chr(92)
 ARRAY_INDEX = re.compile(r"\[(\d+)\]")
 HERE = os.path.dirname(os.path.abspath(__file__))

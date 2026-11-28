@@ -3,6 +3,7 @@
 // Output, under the dump directory's wscript\raw\world-index\<GAME>-<EDITION>\world\ (or OUT_DIR):
 //   filelist.json                    every path under base\worlds, for the file catalogue//   <world>-<kind>.ndjson            one line per element of the world's single files
 //   <kind>-<NN>.ndjson               one line per per-area file, CHUNK files per NDJSON
+//                                    (navmesh: one line per navigation sector, its tiles' off-mesh links)
 //   errors-<PART>.json               the files of this run that could not be read, with the reason
 //   mod-served-<PART>.json           the paths of this run a mod archive serves; build_world.py refuses any the game also ships
 // Baked and opaque files (.gidata, .envprobe, .geometry_cache, .lights, .cminimap) are in the catalogue only.
@@ -14,7 +15,7 @@
 // ---- CONFIG ----
 const GAME    = "2.5";      // the game version the loaded archives belong to; names the output folder
 const EDITION = "ep1";      // "ep1": the copy a game with Phantom Liberty loads; "base": the copy a game without it loads
-const PART    = "single";   // single, inplace, prefab, acoustic, smartobjects or community
+const PART    = "single";   // single, inplace, prefab, acoustic, smartobjects, community or navmesh
 const FROM    = 0;          // the first NDJSON file of a per-area part
 const CHUNK   = 200;        // per-area files per NDJSON
 const THREADS = 8;          // worker threads per batch; 0 takes half the logical processors
@@ -84,6 +85,50 @@ function decodedLength(b64) {
 }
 
 const errors = [];
+
+// A navigation sector's off-mesh links, from every worldNavigationTileResource it embeds: one entry per link per tile,
+// as the tile stores it. verts holds the link's two ends as x, z, y, x, z, y; tags are the link's tagIntervals pair
+// (first index, count) of tagsX. A handle the tile names by HandleRefId is replaced by the object it refers to.
+function navmeshRow(path, d) {
+    const handles = {};
+    const collect = function (o) {
+        if (!o || typeof o !== "object") { return; }
+        if (Array.isArray(o)) { o.forEach(collect); return; }
+        if (o.HandleId !== undefined && o.Data !== undefined) { handles[o.HandleId] = o; }
+        for (const k in o) { collect(o[k]); }
+    };
+    collect(d);
+    const resolve = function (o) {
+        if (!o || typeof o !== "object") { return o; }
+        if (Array.isArray(o)) { return o.map(resolve); }
+        if (o.HandleRefId !== undefined) { return resolve(handles[o.HandleRefId] || null); }
+        const out = {};
+        for (const k in o) { out[k] = resolve(o[k]); }
+        return out;
+    };
+    const tiles = {}, links = [];
+    for (const ef of (d.EmbeddedFiles || [])) {
+        const c = ef.Content;
+        if (!c || c.$type !== "worldNavigationTileResource") { continue; }
+        const resource = clean(ef.FileName);
+        for (const t of (c.tilesData || [])) {
+            tiles[t.agentSize] = (tiles[t.agentSize] || 0) + 1;
+            const om = t.offMeshConnections;
+            if (!om || !om.ids) { continue; }
+            for (let i = 0; i < om.ids.length; i++) {
+                links.push({
+                    resource: resource, tile: t.tileIndex, agent: t.agentSize, i: i, id: String(om.ids[i]),
+                    global_id: clean(om.globalNodeIDs ? om.globalNodeIDs[i] : null),
+                    area: om.areas[i], direction: om.directions[i], flags: om.flags[i], radius: om.radii[i],
+                    tags: clean((om.tagsX || []).slice(om.tagIntervals[2 * i], om.tagIntervals[2 * i] + om.tagIntervals[2 * i + 1])),
+                    verts: om.verts.slice(6 * i, 6 * i + 6),
+                    user_data: om.userData ? clean(resolve(om.userData[i])) : null
+                });
+            }
+        }
+    }
+    return { path: path, tiles: tiles, links: links };
+}
 function save(name, lines) { wkit.SaveToRaw(OUT + name + ".ndjson", lines.length ? lines.join("\n") + "\n" : "\n"); }
 function each(world, kind, array, shape) {
     const lines = [];
@@ -153,11 +198,13 @@ if (PART === "single") {
         });
     }
 } else {
-    const EXT = { inplace: ".streamingsector_inplace", prefab: ".cookedprefab", acoustic: ".acousticdata", smartobjects: ".smartobjects", community: ".community" }[PART];
+    const EXT = { inplace: ".streamingsector_inplace", prefab: ".cookedprefab", acoustic: ".acousticdata", smartobjects: ".smartobjects", community: ".community",
+        navmesh: ".streamingsector" }[PART];
     const paths = [], modServed = [], size = {};
     for (const f of wkit.GetArchiveFiles()) {
         const p = String(f.FileName ?? f.Name ?? "");
         if (!p.endsWith(EXT) || (PART !== "community" && p.indexOf(BS + "worlds" + BS) < 0)) { continue; }
+        if (PART === "navmesh" && p.indexOf(BS + "navigation_") < 0) { continue; }
         size[p] = Number(f.Size ?? 0);
         if (EDITION === "base") {
             if (wkit.BaseGameFile(p)) { paths.push(p); }
@@ -192,6 +239,7 @@ if (PART === "single") {
             if (PART === "inplace") { return { path: paths[k], resources: clean(r.inplaceResources), embedded: embedded }; }
             if (PART === "prefab") { return { path: paths[k], dependencies: clean(r.dependencies), embedded: embedded }; }
             if (PART === "community") { return { path: paths[k], template: clean(r.communityTemplate) }; }
+            if (PART === "navmesh") { return navmeshRow(paths[k], d); }
             if (PART === "acoustic") {
                 return { path: paths[k], cells: r.cells.map(function (c) { return { sector: c.sectorId, bytes: c.nodes && c.nodes.Bytes ? decodedLength(c.nodes.Bytes) : 0 }; }) };
             }

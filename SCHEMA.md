@@ -303,6 +303,23 @@ A `devices` row is not always a placed node. Most `hash` values with no `global_
 From `.smartobjects` files: `smart_object_files` (`path`, `box`, `properties`, `transforms`, `sequences`, each JSON),
 `smart_objects` (`path`, `idx`, `class`, `data`), `smart_object_members` (`path`, `hash`, `idx`).
 
+### Off-mesh links
+
+The navmesh's off-mesh links: ladders, jumps and vaults, doorways, lift shafts and drone flights, read from the
+`.navmesh` resources each navigation sector embeds (`tilesData[].offMeshConnections`). The cook strips the nodes that
+authored them, so these tables are the only record of them. Each link is stored in every tile it touches, in both the
+Human and the Vehicle mesh. 2.5 only.
+
+| Table | Holds |
+| --- | --- |
+| `navmesh_tiles` | `path` (navigation sector), `agent` (`Human` or `Vehicle`), `tiles` (how many tiles of that mesh it embeds) |
+| `offmesh_links` | one row per link: `id` (the stripped node's global id, unsigned) and `id_signed`, `area` (`navNavAreaID`: 3 Regular, 10 Door, 11 Ladder, 12 Jump, 14 Elevator, 16 Drones, 17 Exploration), `direction` (1 both ways, 0 start to end only, read as Detour's bidirectional flag), `flags`, `radius`, `tags` (JSON list of `OffMeshLinkTag` names), `x1`..`z2` (the mean of its tile entries' ends), `user_data_type`, `smart_object` (the `.smartobject` a ladder, climb, vault or jump plays), `data` (the user data as JSON), `entries` |
+| `offmesh_link_tiles` | one row per tile entry: `id`, `path`, `resource` (the `.navmesh`), `tile`, `agent`, `idx` (the entry's index in the tile), `x1`..`z2` (the ends as this tile stores them) |
+
+A tile snaps a link's ends to its own mesh, so the same link's ends differ between tiles by up to 0.91 m. Every other
+field is the same in every tile, and the build stops if one is not. A tile stores ends as x, z, y; these tables give x, y, z.
+A link's tags are `tagsX` from the first index of its `tagIntervals` pair, as many as the pair's count.
+
 ### Example queries
 
 What a container rolls, from a global id in its unsigned form:

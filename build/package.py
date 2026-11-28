@@ -20,7 +20,7 @@ import time
 
 import zstandard
 
-SCHEMA = 9
+SCHEMA = 10
 LEVEL = 19
 MAX_ASSET = 2 * 1024 ** 3  # 2,147,483,648 bytes
 CHUNK = 16 * 1024 ** 2

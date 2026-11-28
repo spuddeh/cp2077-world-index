@@ -61,6 +61,8 @@ IDENTITY = {
     "community_periods": ["path", "entry", "phase", "period"],
     "smart_object_files": ["path"],
     "smart_objects": ["path", "idx"],
+    "offmesh_links": ["id"],
+    "navmesh_tiles": ["path", "agent"],
 }
 
 SKIP_META = {"built", "build_seconds", "built_utc", "source", "build_commit", "world_built_utc", "world_build_commit"}

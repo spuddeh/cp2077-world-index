@@ -78,6 +78,20 @@ CREATE INDEX community_name ON community_entries (name);
 CREATE INDEX community_character ON community_entries (character);
 CREATE INDEX community_periods_path ON community_periods (path, entry);
 """
+NAV_SCHEMA = """
+CREATE TABLE navmesh_tiles (path TEXT, agent TEXT, tiles INTEGER);
+CREATE TABLE offmesh_links (id TEXT PRIMARY KEY, area INTEGER, direction INTEGER, flags INTEGER, radius REAL, tags TEXT,
+    x1 REAL, y1 REAL, z1 REAL, x2 REAL, y2 REAL, z2 REAL, user_data_type TEXT, smart_object TEXT, data TEXT, entries INTEGER);
+CREATE TABLE offmesh_link_tiles (id TEXT, path TEXT, resource TEXT, tile INTEGER, agent TEXT, idx INTEGER,
+    x1 REAL, y1 REAL, z1 REAL, x2 REAL, y2 REAL, z2 REAL);
+CREATE INDEX offmesh_links_area ON offmesh_links (area);
+CREATE INDEX offmesh_links_xy ON offmesh_links (x1, y1);
+CREATE INDEX offmesh_link_tiles_id ON offmesh_link_tiles (id);
+CREATE INDEX offmesh_link_tiles_path ON offmesh_link_tiles (path);
+"""
+# Fields a link must hold the same in every tile that stores it; a difference stops the build. Its ends are not among
+# them: each tile snaps them to its own mesh, so they differ by up to a metre between tiles.
+LINK_FIELDS = ("global_id", "area", "direction", "flags", "radius", "tags", "user_data")
 SMART_SCHEMA = """
 CREATE TABLE smart_object_files (path TEXT PRIMARY KEY, box TEXT, properties TEXT, transforms TEXT, sequences TEXT);
 CREATE TABLE smart_objects (path TEXT, idx INTEGER, class TEXT, data TEXT);
@@ -89,7 +103,7 @@ CREATE INDEX smart_members_hash ON smart_object_members (hash);
 # a signed 64-bit integer, the form nodes.global_id has, so the two join.
 SIGNED = (("poi_mappins", "entity_id"), ("areas", "entity_id"), ("loot", "node_ref_hash"), ("devices", "hash"),
           ("persistent_states", "cruid"), ("roads", "global_id"), ("traffic_lanes", "node_ref_hash"),
-          ("null_area_collisions", "area_id"), ("smart_object_members", "hash"))
+          ("null_area_collisions", "area_id"), ("smart_object_members", "hash"), ("offmesh_links", "id"))
 TABLED = {".mappins", ".poimappins", ".areas", ".loot", ".devices", ".psrep", ".locopaths", ".streamingquerydata", ".traffic_persistent",
           ".lane_polygons", ".lane_connections", ".traffic_collisions", ".null_areas", ".streamingworld", ".streamingsector_inplace",
           ".cookedprefab", ".acousticdata", ".smartobjects", ".streamingsector", ".streamingblock", ".spatial_representation", ".community"}
@@ -206,7 +220,7 @@ def main():
     c.execute("PRAGMA journal_mode = OFF")
     c.execute("PRAGMA synchronous = OFF")
     replaced = 0
-    for table in re.findall(r"CREATE TABLE (\w+)", SCHEMA + SMART_SCHEMA):
+    for table in re.findall(r"CREATE TABLE (\w+)", SCHEMA + SMART_SCHEMA + NAV_SCHEMA):
         replaced += c.execute("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)).fetchone()[0]
         c.execute(f"DROP TABLE IF EXISTS {table}")
     c.execute("DELETE FROM meta WHERE key LIKE 'world!_%' ESCAPE '!'")
@@ -342,6 +356,37 @@ def main():
                 c.execute("INSERT INTO smart_objects VALUES (?,?,?,?)", (r["path"], k, data.get("$type"), dumps(n)))
                 counts["smart objects"] += 1
             c.executemany("INSERT INTO smart_object_members VALUES (?,?,?)", [(r["path"], m["hash"], m["index"]) for m in (r["members"] or {}).get("members") or []])
+
+    # Off-mesh links: one row per tile entry with that tile's ends as world x, y, z (the tile stores x, z, y), and one row
+    # per link id with the mean of its entries' ends.
+    c.executescript(NAV_SCHEMA)
+    links = {}
+    for part in sorted(glob.glob(os.path.join(src, "navmesh-*.ndjson"))):
+        for r in lines(part):
+            counts["navigation sectors"] += 1
+            c.executemany("INSERT INTO navmesh_tiles VALUES (?,?,?)", [(r["path"], agent, n) for agent, n in sorted(r["tiles"].items())])
+            for e in r["links"]:
+                counts["off-mesh link entries"] += 1
+                v = e["verts"]
+                ends = (v[0], v[2], v[1], v[3], v[5], v[4])
+                c.execute("INSERT INTO offmesh_link_tiles VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", (e["id"], r["path"], e["resource"], e["tile"], e["agent"], e["i"], *ends))
+                have = links.get(e["id"])
+                if have is None:
+                    links[e["id"]] = [e, 1, list(ends)]
+                    continue
+                have[1] += 1
+                have[2] = [s + x for s, x in zip(have[2], ends)]
+                for f in LINK_FIELDS:
+                    if have[0][f] != e[f]:
+                        raise SystemExit(f"off-mesh link {e['id']}: {f} differs between tiles ({r['path']} tile {e['tile']})")
+    for lid, (e, n, total) in links.items():
+        u = e["user_data"] or {}
+        mean = [round(s / n, 4) for s in total]
+        so = (u.get("smartObjectDefinition") or {}).get("resource") if isinstance(u.get("smartObjectDefinition"), dict) else None
+        c.execute("INSERT INTO offmesh_links VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (
+            lid, e["area"], e["direction"], e["flags"], e["radius"], dumps(e["tags"]), *mean,
+            u.get("$type"), so if so not in ("", "0") else None, dumps(e["user_data"]), n))
+    counts["off-mesh links"] = len(links)
 
     errors = []
     for f in glob.glob(os.path.join(src, "errors-*.json")):
