@@ -50,7 +50,7 @@ Release asset compressed with zstd at level 19:
 
 | Release asset | Decompress to | Raw | zstd |
 | --- | --- | --- | --- |
-| `world-index-2.5.db.zst` | `2.5/world-index.db` | 8.3 GB | 1.46 GB |
+| `world-index-2.5.db.zst` | `2.5/world-index.db` | 8.5 GB | 1.46 GB |
 | `world-index-2.31.db.zst` | `2.31/world-index.db` | 8.4 GB | 1.50 GB |
 | `diff-2.31-ep1-2.5-ep1.db.zst` | `diff-2.31-ep1-2.5-ep1.db` | 2.0 GB | 0.38 GB |
 
