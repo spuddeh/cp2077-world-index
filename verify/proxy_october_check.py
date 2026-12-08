@@ -1,5 +1,6 @@
 """Compares proxy_nodes in a 2.31 version database with an independent read of the same proxies: a placements.json
-written by NC Zoning Board's proxy_city bench from a WolvenKit JSON dump of every 2.31 sector.
+made from a WolvenKit JSON dump of every 2.31 sector, one entry per proxy with hide, fhide, under, visibleInGame
+and hostOnly.
 
     python verify/proxy_october_check.py --db out/2.31/world-index.db --placements <placements.json>
 
