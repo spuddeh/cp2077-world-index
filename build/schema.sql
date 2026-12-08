@@ -65,6 +65,15 @@ CREATE TABLE collision_actors (
     x REAL, y REAL, z REAL, qi REAL, qj REAL, qk REAL, qr REAL, sx REAL, sy REAL, sz REAL, shape_count INTEGER
 );
 
+-- One row per proxy mesh node a row places, or per cooked proxy entry (instance_index, NULL otherwise). Distances in
+-- metres: inside near_autohide_distance the proxy hides and the nodes it stands for show; force_autohide_distance is the
+-- far limit. nodes_under_proxy counts the nodes it stands for. visible_in_game and host_only are the node's flags, 0 or
+-- 1; a cooked entry takes them from its cooked node.
+CREATE TABLE proxy_nodes (
+    sector_id INTEGER, node_idx INTEGER, instance_index INTEGER, near_autohide_distance REAL,
+    force_autohide_distance REAL, nodes_under_proxy INTEGER, visible_in_game INTEGER, host_only INTEGER
+);
+
 -- The non-visual placements (visual = 0) by x, y in metres; filter height on nodes.z. For visual placements, plants
 -- and collision actors, find the sectors near a point with sectors_rtree, then their rows by sector.
 CREATE VIRTUAL TABLE nodes_rtree USING rtree(id, min_x, max_x, min_y, max_y);

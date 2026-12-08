@@ -18,7 +18,7 @@ import sqlite3
 
 from stamp import git_commit
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 BACKSLASH = chr(92)
 ARRAY_INDEX = re.compile(r"\[(\d+)\]")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -52,6 +52,7 @@ class Db:
         self.outlines = []
         self.plants = []
         self.actors = []
+        self.proxies = []
         self.next_id = 1
         self.next_plant = 1
         self.actor_count = 0
@@ -72,10 +73,11 @@ class Db:
         c.executemany("INSERT INTO outlines VALUES (?,?,?,?)", self.outlines)
         c.executemany("INSERT INTO plants VALUES (" + ",".join("?" * 19) + ")", self.plants)
         c.executemany("INSERT INTO collision_actors VALUES (" + ",".join("?" * 16) + ")", self.actors)
-        self.nodes, self.refs, self.outlines, self.plants, self.actors = [], [], [], [], []
+        c.executemany("INSERT INTO proxy_nodes VALUES (?,?,?,?,?,?,?,?)", self.proxies)
+        self.nodes, self.refs, self.outlines, self.plants, self.actors, self.proxies = [], [], [], [], [], []
 
     def pending(self):
-        return len(self.nodes) + len(self.plants) + len(self.actors)
+        return len(self.nodes) + len(self.plants) + len(self.actors) + len(self.proxies)
 
 
 def yaw_degrees(qi, qj, qk, qr):
@@ -149,6 +151,10 @@ def main():
                 for n in s["nodes"]:
                     if n.get("u"):
                         unplaced[n["t"]] = unplaced.get(n["t"], 0) + 1
+                if "proxies" not in s:
+                    raise SystemExit(f"{part}: no proxies array; this extract predates schema 11, so extract it again")
+                for _row, node_idx, entry, near, force, under, visible, host in s["proxies"]:
+                    db.proxies.append((sid, node_idx, entry if entry >= 0 else None, near, force, under, visible, host))
                 for row, node_idx, entry, actors in s.get("collisions") or []:
                     db.sectors.add(sid)
                     for k, t in enumerate(actors):

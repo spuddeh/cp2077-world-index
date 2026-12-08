@@ -138,6 +138,40 @@ with `idx` `2,0,1,5` is `area.entriesData[2].phasesData[0].timePeriodsData[1].sp
 `idx` `2` names the entry whose spots have `idx` starting `2,`. A node's entity template is in
 `nodes.template_id`, not here.
 
+### `proxy_nodes`
+
+One row per proxy mesh node a row places, with `in_base` and `in_ep1`. On 2.5 most generic proxies are entries of a
+`worldCookedGenericProxyMeshNode`, one row per entry. Every proxy class has these values: generic, building, road,
+entity, terrain, destructible, area and the rest.
+
+| Column | |
+| --- | --- |
+| `sector_id`, `node_idx`, `instance_index` | the proxy's own placement in `nodes`; `instance_index` is the cooked entry, NULL otherwise |
+| `near_autohide_distance` | metres; inside it the proxy hides and the nodes it stands for show |
+| `force_autohide_distance` | metres; past it the proxy hides too |
+| `nodes_under_proxy` | how many nodes the proxy stands for |
+| `visible_in_game` | 0 for a node the game never draws |
+| `host_only` | 1 for a host-only node |
+
+A cooked entry keeps its own two distances and node count, and takes the two flags from its cooked node, which all its
+entries share. A proxy with `near_autohide_distance` of 1,000 m or more is a horizon proxy: one mesh standing for a
+whole district. This table links a proxy to its own placement only; it does not say which nodes a proxy stands for.
+Join it on all three key columns and the edition flag, with `IS` for `instance_index`:
+
+```sql
+-- The horizon proxies of the ep1 world, with their meshes and positions
+SELECT sp.text AS sector, n.node_idx, n.instance_index, r.text AS mesh, n.x, n.y, n.z,
+       x.near_autohide_distance, x.force_autohide_distance, x.nodes_under_proxy
+FROM proxy_nodes x
+JOIN nodes n ON n.sector_id = x.sector_id AND n.node_idx = x.node_idx
+            AND n.instance_index IS x.instance_index AND n.in_ep1 = 1
+JOIN sectors s ON s.id = x.sector_id
+JOIN strings sp ON sp.id = s.path_id
+LEFT JOIN strings r ON r.id = n.resource_id
+WHERE x.in_ep1 = 1 AND x.near_autohide_distance >= 1000
+ORDER BY x.near_autohide_distance DESC;
+```
+
 ### `outlines`
 
 `node_id` (a `nodes.id`), `height`, `points` (JSON `[[x, y, z]]`, world space, metres), `local` (the stored
@@ -353,8 +387,9 @@ WHERE a.in_base = 1 AND a.extension = '.mappins';
 
 ## What the index does not hold
 
-- **Most node properties.** A placement has its transform, class, mesh or template, appearance and debug name, and
-  `node_refs` has the TweakDB records, resources, NodeRefs and ids a node holds. Other values, such as a light's
+- **Most node properties.** A placement has its transform, class, mesh or template, appearance and debug name,
+  `node_refs` has the TweakDB records, resources, NodeRefs and ids a node holds, and `proxy_nodes` a proxy's hide
+  distances, node count and flags. Other values, such as a light's
   colour or a trigger's settings, are in the sector files only.
 - **A collision actor's shapes.** `collision_actors` has each actor's transform and shape count; each shape's type, size,
   preset and materials are in the sector files only.

@@ -11,5 +11,6 @@ CREATE INDEX refs_value ON node_refs (value_id);
 CREATE INDEX plants_sector ON plants (sector_id, node_idx);
 CREATE INDEX plants_resource ON plants (resource_id);
 CREATE INDEX actors_node ON collision_actors (sector_id, node_idx);
+CREATE INDEX proxy_nodes_node ON proxy_nodes (sector_id, node_idx);
 CREATE INDEX files_path ON files (path);
 CREATE INDEX smart_object_files_path ON smart_object_files (path);

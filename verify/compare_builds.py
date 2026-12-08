@@ -38,6 +38,7 @@ IDENTITY = {
     "outlines": ["sector", "row_idx", "instance_index", "instance_no"],
     "plants": ["sector", "row_idx", "plant_no", "node_idx"],
     "collision_actors": ["sector", "row_idx", "instance_index", "actor_no", "node_idx"],
+    "proxy_nodes": ["sector", "node_idx", "instance_index"],
     "meta": ["key"],
     # The world-file tables: no string ids, so only the identity is needed.
     "files": ["path"],

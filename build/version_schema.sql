@@ -56,6 +56,13 @@ CREATE TABLE collision_actors (
     in_base INTEGER, in_ep1 INTEGER
 );
 
+-- One row per proxy mesh node or cooked proxy entry. See SCHEMA.md for the columns.
+CREATE TABLE proxy_nodes (
+    sector_id INTEGER, node_idx INTEGER, instance_index INTEGER, near_autohide_distance REAL,
+    force_autohide_distance REAL, nodes_under_proxy INTEGER, visible_in_game INTEGER, host_only INTEGER,
+    in_base INTEGER, in_ep1 INTEGER
+);
+
 -- The non-visual placements (visual = 0) of both editions by x, y; filter on in_ep1 or in_base.
 CREATE VIRTUAL TABLE nodes_rtree USING rtree(id, min_x, max_x, min_y, max_y);
 

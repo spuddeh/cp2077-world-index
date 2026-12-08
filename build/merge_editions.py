@@ -37,9 +37,12 @@ LEFT JOIN {s}.strings r ON r.id = p.resource_id LEFT JOIN {s}.strings a ON a.id 
 ACTORS = """SELECT sp.text, a.node_idx, a.row_idx, a.instance_index, a.actor_no, a.x, a.y, a.z, a.qi, a.qj, a.qk, a.qr,
   a.sx, a.sy, a.sz, a.shape_count FROM {s}.collision_actors a JOIN {s}.sectors sc ON sc.id = a.sector_id
 JOIN {s}.strings sp ON sp.id = sc.path_id"""
+PROXIES = """SELECT sp.text, p.node_idx, p.instance_index, p.near_autohide_distance, p.force_autohide_distance,
+  p.nodes_under_proxy, p.visible_in_game, p.host_only FROM {s}.proxy_nodes p JOIN {s}.sectors sc ON sc.id = p.sector_id
+JOIN {s}.strings sp ON sp.id = sc.path_id"""
 STREAMING = """SELECT sp.text, sc.block, sc.category, sc.level, pf.text, sc.min_x, sc.min_y, sc.min_z, sc.max_x, sc.max_y, sc.max_z,
   sc.variants FROM {s}.sectors sc JOIN {s}.strings sp ON sp.id = sc.path_id LEFT JOIN {s}.strings pf ON pf.id = sc.prefab_id"""
-SECTOR_TABLES = ("sectors", "nodes", "node_refs", "outlines", "plants", "collision_actors", "strings", "meta")
+SECTOR_TABLES = ("sectors", "nodes", "node_refs", "outlines", "plants", "collision_actors", "proxy_nodes", "strings", "meta")
 
 
 def key(row):
@@ -175,6 +178,7 @@ def main():
         return (i, sector_id[r[0]], *r[1:15], s(r[15]), s(r[16]), r[17], b, e)
     merge("plants", PLANTS, plant)
     merge("collision_actors", ACTORS, lambda r, b, e: (sector_id[r[0]], *r[1:], b, e))
+    merge("proxy_nodes", PROXIES, lambda r, b, e: (sector_id[r[0]], *r[1:], b, e))
     for table in world_tables:
         merge(table, f"SELECT * FROM {{s}}.{table}", lambda r, b, e: (*r, b, e), batch_size=20000)
 

@@ -11,7 +11,7 @@ import sqlite3
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build"))
-from merge_editions import ACTORS, NODES, PLANTS, REFS, SECTOR_TABLES, STREAMING, key  # noqa: E402
+from merge_editions import ACTORS, NODES, PLANTS, PROXIES, REFS, SECTOR_TABLES, STREAMING, key  # noqa: E402
 
 # The same rows from the version file, for one edition (its flag column in {f}).
 V_NODES = """SELECT sp.text, n.node_idx, n.row_idx, n.instance_index, t.text, et.text, n.global_id,
@@ -31,6 +31,9 @@ LEFT JOIN strings r ON r.id = p.resource_id LEFT JOIN strings a ON a.id = p.appe
 V_ACTORS = """SELECT sp.text, a.node_idx, a.row_idx, a.instance_index, a.actor_no, a.x, a.y, a.z, a.qi, a.qj, a.qk, a.qr,
   a.sx, a.sy, a.sz, a.shape_count FROM collision_actors a JOIN sectors sc ON sc.id = a.sector_id
 JOIN strings sp ON sp.id = sc.path_id WHERE a.{f} = 1"""
+V_PROXIES = """SELECT sp.text, p.node_idx, p.instance_index, p.near_autohide_distance, p.force_autohide_distance,
+  p.nodes_under_proxy, p.visible_in_game, p.host_only FROM proxy_nodes p JOIN sectors sc ON sc.id = p.sector_id
+JOIN strings sp ON sp.id = sc.path_id WHERE p.{f} = 1"""
 V_STREAMING = """SELECT sp.text, se.block, se.category, se.level, pf.text, se.min_x, se.min_y, se.min_z, se.max_x, se.max_y, se.max_z,
   se.variants FROM sector_editions se JOIN sectors sc ON sc.id = se.sector_id JOIN strings sp ON sp.id = sc.path_id
 LEFT JOIN strings pf ON pf.id = se.prefab_id WHERE se.{f} = 1"""
@@ -81,7 +84,8 @@ def main():
         f = "in_" + ed
         print(ed)
         pairs = [("sector streaming", STREAMING, V_STREAMING), ("sector worlds", E_WORLDS, V_WORLDS), ("nodes", NODES, V_NODES),
-                 ("node_refs", REFS, V_REFS), ("plants", PLANTS, V_PLANTS), ("collision_actors", ACTORS, V_ACTORS)]
+                 ("node_refs", REFS, V_REFS), ("plants", PLANTS, V_PLANTS), ("collision_actors", ACTORS, V_ACTORS),
+                 ("proxy_nodes", PROXIES, V_PROXIES)]
         tables = [r[0] for r in e.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
                   if r[0] not in SECTOR_TABLES and "rtree" not in r[0]]
         for table in tables:

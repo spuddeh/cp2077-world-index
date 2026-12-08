@@ -4,7 +4,7 @@ What is placed in Night City and where: every node in every streaming sector, wi
 entity template, mesh, `globalNodeId` and the TweakDB records it references, and the world's other files, such as
 mappins, loot, devices and traffic, as one SQLite database per game version.
 
-**Status:** built for game 2.31 and 2.5, each with and without Phantom Liberty, schema version 10. Every sector of all
+**Status:** built for game 2.31 and 2.5, each with and without Phantom Liberty, schema version 11. Every sector of all
 four editions is read, and each node's class and each node-data row has been compared with the game's archive bytes, with no
 differences. Rows, resources, appearances, instanced copies and collision actors also match
 [Akiway's node exports](https://github.com/Akiway/ArchiveXL-Sector-Updater), a separate read of the same files. The databases are
@@ -62,7 +62,8 @@ lists the hash of every asset and of every decompressed file.
 Each holds every sector's placements (13.2 million in the 2.5 ep1 world: entities, devices, smart objects, AI spots,
 markers, triggers and areas, meshes, decals, lights, foliage nodes, water and the rest), every TweakDB record, resource,
 NodeRef and id a node references, trigger and area outlines, every plant of every foliage node (10.3 million), every actor
-of every collision and foliage destruction node (8.6 million), and the world's files other than sectors: mappins, areas,
+of every collision and foliage destruction node (8.6 million), every proxy mesh's hide distances, node count and flags,
+and the world's files other than sectors: mappins, areas,
 loot, devices, persistent state, roads, traffic, communities, smart objects, and every file under a `worlds` folder.
 The plain views (`placements`, `plant_placements`, `refs`) give the world a game with Phantom Liberty loads, and the
 `base_` views the world a game without it loads.

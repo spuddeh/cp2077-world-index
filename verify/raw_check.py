@@ -3,7 +3,9 @@
     python verify/raw_check.py --game-dir "<game install>" --src <extract>/2.5-ep1 [--edition base] [--limit N]
 
 Reads every node's class and every node-data row: transform, node index, instance index, global id, streaming
-distance. --tamper changes each sector's first row before comparing, to prove the comparison can fail.
+distance. For a proxy mesh node that is not cooked, it reads the five proxy values from the node's own properties; a
+property the file leaves out holds the class default and is counted, not compared. A cooked 2.5 proxy entry's values
+sit in the cooked node's buffer, which this script does not decode, so those are counted as unchecked. --tamper changes each sector's first row before comparing, to prove the comparison can fail.
 Exits 1 on any difference.
 """
 import argparse
@@ -31,7 +33,7 @@ load_oodle(root)
 
 
 def sector(file):
-    """(class of each node, the node-data bytes) read from a CR2W file."""
+    """(class of each node, the node-data bytes, version, each node's stored properties) read from a CR2W file."""
     assert file[:4] == b"CR2W", file[:4]
     tables = [struct.unpack_from("<III", file, 40 + k * 12) for k in range(10)]
     strings_at = tables[0][0]
@@ -77,7 +79,30 @@ def sector(file):
         more = b & 0x80
     handles = struct.unpack_from(f"<{count}i", file, at)
     classes = [names[exports[h - 1][0]] if h > 0 else None for h in handles]
-    return classes, rows or b"", version
+    props = [properties(file, names, exports[h - 1][4]) if h > 0 and c and c.endswith("ProxyMeshNode") and not c.startswith("worldCooked") else None
+             for h, c in zip(handles, classes)]
+    return classes, rows or b"", version, props
+
+
+def properties(file, names, offset):
+    """An export's stored properties by name: (type name, value bytes). A property at its class default is not stored."""
+    out = {}
+    at = offset + 1
+    while True:
+        name = struct.unpack_from("<H", file, at)[0]
+        if name == 0:
+            return out
+        kind, size = struct.unpack_from("<HI", file, at + 2)
+        out[names[name]] = (names[kind], file[at + 8:at + 4 + size])
+        at += 8 + size - 4
+
+
+# The proxy values, in the extract's order after row, node and entry: [name, how to read the stored bytes].
+PROXY_PROPS = [("nearAutoHideDistance", lambda b: struct.unpack("<f", b)[0]),
+               ("forceAutoHideDistance", lambda b: struct.unpack("<f", b)[0]),
+               ("nbNodesUnderProxy", lambda b: struct.unpack("<I", b)[0]),
+               ("isVisibleInGame", lambda b: b[0]),
+               ("isHostOnly", lambda b: b[0])]
 
 
 def f32(v):
@@ -102,7 +127,7 @@ for part in sorted(glob.glob(os.path.join(args.src, "part-[0-9]*.ndjson"))):
                 bad.append((s["path"], "not found"))
                 continue
             try:
-                classes, rows, version = sector(a.read(fnv(s["path"])))
+                classes, rows, version, props = sector(a.read(fnv(s["path"])))
             except Exception as e:
                 stats["raw read failed"] += 1
                 bad.append((s["path"], "raw read", repr(e)[:160]))
@@ -114,6 +139,8 @@ for part in sorted(glob.glob(os.path.join(args.src, "part-[0-9]*.ndjson"))):
                 r0[4] = "123"
                 r0[17] += 1.0
                 s["nodes"][0]["t"] = "tampered"
+                if s.get("proxies"):
+                    s["proxies"][0][3] += 1.0
             types = {n["i"]: n["t"] for n in s["nodes"]}
             stats["nodes"] += len(classes)
             if len(classes) != len(types):
@@ -124,6 +151,39 @@ for part in sorted(glob.glob(os.path.join(args.src, "part-[0-9]*.ndjson"))):
                     stats["node class differs"] += 1
                     if len(bad) < 30:
                         bad.append((s["path"], "class", i, c, types.get(i)))
+            proxies = {(p[1], p[2]): p for p in s.get("proxies") or []}
+            stats["proxy rows"] += len(proxies)
+            for (node_idx, entry), p in proxies.items():
+                if entry >= 0:
+                    stats["proxy cooked entries unchecked"] += 1
+                    continue
+                stored = props[node_idx] if node_idx < len(props) else None
+                if stored is None:
+                    stats["proxy node not read"] += 1
+                    bad.append((s["path"], "proxy node not read", node_idx))
+                    continue
+                for k, (name, read) in enumerate(PROXY_PROPS):
+                    if name not in stored:
+                        stats["proxy values at class default"] += 1
+                        continue
+                    stats["proxy values compared"] += 1
+                    want = read(stored[name][1])
+                    got = p[3 + k]
+                    same = f32(want) == f32(got) if k < 2 else want == got
+                    if not same:
+                        stats["proxy value differs"] += 1
+                        if len(bad) < 30:
+                            bad.append((s["path"], "proxy", node_idx, name, want, got))
+            for r in s["rows"]:
+                c = classes[r[1]] if 0 <= r[1] < len(classes) else None
+                if c and c.startswith("worldCooked") and c.endswith("ProxyMeshNode") and (r[1], r[2]) not in proxies:
+                    stats["proxy cooked entry missing from the extract"] += 1
+                    bad.append((s["path"], "cooked proxy entry missing", r[1], r[2]))
+            placed_nodes = {r[1] for r in s["rows"]}
+            for i, c in enumerate(classes):
+                if props[i] is not None and i in placed_nodes and (i, -1) not in proxies:
+                    stats["proxy node missing from the extract"] += 1
+                    bad.append((s["path"], "proxy missing", i, c))
             n = len(rows) // 0x90
             stats["rows"] += n
             if len(rows) % 0x90 or n != len(s["rows"]):
