@@ -95,7 +95,7 @@ with `position_source` `none`, so every node-data row of a sector is in the inde
 | `yaw` | heading in degrees, from the quaternion |
 | `qi`, `qj`, `qk`, `qr` | rotation quaternion |
 | `sx`, `sy`, `sz` | scale |
-| `resource_id` | the mesh, or a decal's material |
+| `resource_id` | the mesh, or a decal's material. For an instanced destructible, the whole mesh as drawn (`mesh`); the part left standing once it breaks (`staticMesh`) is in `node_refs` |
 | `appearance_id` | the mesh appearance. A 2.5 cooked entry stores it as a hash; `build.py` names it from every string it knows, and one with no known name stays the hash as a decimal |
 | `template_id`, `entity_appearance_id` | an entity node's `.ent` template and appearance |
 | `debug_id` | the node's debug name |
