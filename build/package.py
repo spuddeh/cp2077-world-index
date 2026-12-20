@@ -2,7 +2,7 @@
 
     python build/package.py [--out out] [--threads 4] [--only world-index-2.5.db.zst ...]
 
-Reads out/2.5/world-index.db, out/2.31/world-index.db and out/diff-2.31-ep1-2.5-ep1.db and writes, into out/release/,
+Reads each version's out/<version>/world-index.db and the patch diffs (ASSETS) and writes, into out/release/,
 one .zst per file at zstd level 19, SHA256SUMS (raw and compressed) and release.json (sizes, hashes and build stamps).
 Each .zst is decompressed again and its hash compared with the raw file's before it is accepted.
 
@@ -30,6 +30,8 @@ ASSETS = {
     "world-index-2.5.db.zst": (os.path.join("2.5", "world-index.db"), "version"),
     "world-index-2.31.db.zst": (os.path.join("2.31", "world-index.db"), "version"),
     "diff-2.31-ep1-2.5-ep1.db.zst": ("diff-2.31-ep1-2.5-ep1.db", "diff"),
+    "world-index-2.51.db.zst": (os.path.join("2.51", "world-index.db"), "version"),
+    "diff-2.5-ep1-2.51-ep1.db.zst": ("diff-2.5-ep1-2.51-ep1.db", "diff"),
 }
 
 

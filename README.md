@@ -4,8 +4,8 @@ What is placed in Night City and where: every node in every streaming sector, wi
 entity template, mesh, `globalNodeId` and the TweakDB records it references, and the world's other files, such as
 mappins, loot, devices and traffic, as one SQLite database per game version.
 
-**Status:** built for game 2.31 and 2.5, each with and without Phantom Liberty, schema version 11. Every sector of all
-four editions is read, and each node's class and each node-data row has been compared with the game's archive bytes, with no
+**Status:** built for game 2.31, 2.5 and 2.51, each with and without Phantom Liberty, schema version 11. Every sector of all
+six editions is read, and each node's class and each node-data row has been compared with the game's archive bytes, with no
 differences. Rows, resources, appearances, instanced copies and collision actors also match
 [Akiway's node exports](https://github.com/Akiway/ArchiveXL-Sector-Updater), a separate read of the same files. The databases are
 in the [Releases](https://github.com/spuddeh/cp2077-world-index/releases).
@@ -45,18 +45,20 @@ Every row is read from the sector files of an unmodded game.
 
 ## Files
 
-One database per game version, `world-index.db`, with both editions, and one diff between the versions. Each is a
+One database per game version, `world-index.db`, with both editions, and a diff between each version and the next. Each is a
 Release asset compressed with zstd at level 19:
 
 | Release asset | Decompress to | Raw | zstd |
 | --- | --- | --- | --- |
+| `world-index-2.51.db.zst` | `2.51/world-index.db` | 8.5 GB | 1.47 GB |
 | `world-index-2.5.db.zst` | `2.5/world-index.db` | 8.5 GB | 1.47 GB |
 | `world-index-2.31.db.zst` | `2.31/world-index.db` | 8.4 GB | 1.50 GB |
+| `diff-2.5-ep1-2.51-ep1.db.zst` | `diff-2.5-ep1-2.51-ep1.db` | 2.0 GB | 0.35 GB |
 | `diff-2.31-ep1-2.5-ep1.db.zst` | `diff-2.31-ep1-2.5-ep1.db` | 2.0 GB | 0.38 GB |
 
 Decompress with `zstd -d world-index-2.5.db.zst -o 2.5/world-index.db`, or on Windows with
 [PeaZip](https://peazip.github.io/) or [7-Zip ZS](https://github.com/mcmilk/7-Zip-zstd). Keep the folder layout in the
-table: a reader expects a folder holding `2.5/`, `2.31/` and the diff. `SHA256SUMS` in each Release
+table: a reader expects a folder holding `2.51/`, `2.5/`, `2.31/` and the diffs. `SHA256SUMS` in each Release
 lists the hash of every asset and of every decompressed file.
 
 Each holds every sector's placements (13.2 million in the 2.5 ep1 world: entities, devices, smart objects, AI spots,
@@ -68,8 +70,8 @@ loot, devices, persistent state, roads, traffic, communities, smart objects, and
 The plain views (`placements`, `plant_placements`, `refs`) give the world a game with Phantom Liberty loads, and the
 `base_` views the world a game without it loads.
 
-The difference between the versions is a separate database: `diff-2.31-ep1-2.5-ep1.db` (2.0 GB) pairs every placement
-of 2.31 with its 2.5 counterpart. What Phantom Liberty changes is in each version's database: rows with only one of the two
+The difference between two versions is a separate database: `diff-2.31-ep1-2.5-ep1.db` (2.0 GB) pairs every placement
+of 2.31 with its 2.5 counterpart, and `diff-2.5-ep1-2.51-ep1.db` every placement of 2.5 with its 2.51 counterpart. What Phantom Liberty changes is in each version's database: rows with only one of the two
 edition flags set. `build/diff.py` also pairs those, matching a renumbered or moved node across the editions.
 
 Any SQLite client reads them, with no other tool needed. [SCHEMA.md](SCHEMA.md) describes every table and

@@ -1,6 +1,6 @@
 # Schema
 
-Each game version is one database, `world-index.db`, in a folder named for the version: `2.5`, `2.31`. It holds both of the
+Each game version is one database, `world-index.db`, in a folder named for the version: `2.51`, `2.5`, `2.31`. It holds both of the
 version's editions: `ep1`, the world a game with Phantom Liberty loads, and `base`, the world a game without it loads, the
 names the game's own `worldStreamingDataGroup` uses. Phantom Liberty ships its own copy of most base-game sectors, and a
 copy can add, remove, move or renumber nodes, so the two worlds differ even where they share a sector path.
@@ -414,7 +414,7 @@ WHERE a.in_base = 1 AND a.extension = '.mappins';
 # The diff between two versions
 
 `diff-<old>-<new>.db` pairs every placement of one world with its counterpart in another: `diff-2.31-ep1-2.5-ep1.db` is
-what the 2.5 patch changed, and is the one diff in the Releases. `build/diff.py` reads two version databases, an edition of each, so it also builds
+what the 2.5 patch changed and `diff-2.5-ep1-2.51-ep1.db` what 2.51 changed; these two are the diffs in the Releases. `build/diff.py` reads two version databases, an edition of each, so it also builds
 `diff-2.31-base-2.5-base.db` and, from one version's two editions, `diff-2.5-base-2.5-ep1.db`: what Phantom Liberty changes,
 with each moved or renumbered node paired. A diff is read on its own, with no version database beside it. A foliage node is
 paired; its plants are not.
